@@ -1,5 +1,5 @@
 {
-  description = "android-nix-factory - Brique 1 : Sonde Rust statique hw-probe (IR JSON + profil .nix)";
+  description = "android-nix-factory - Usine declarative multi-appareils (hw-probe + RRO + Demon Rust + GSI SELinux)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -166,10 +166,65 @@
           androidSdk = androidComposition.androidsdk;
         };
 
+        mkGsiImage = import ./pkgs/gsi-assembler.nix { inherit pkgs; };
+        gsiSources = import ./pkgs/gsi-sources.nix { inherit pkgs; };
+
+        # --- AUTO-DECOUVERTE DYNAMIQUE DE devices/<slug>/<slug>.nix ---
+        rawDeviceEntries = if builtins.pathExists ./devices then builtins.readDir ./devices else { };
+        validDeviceDirs = lib.filterAttrs (
+          name: kind: kind == "directory" && builtins.pathExists (./devices + "/${name}/${name}.nix")
+        ) rawDeviceEntries;
+
+        deviceProfiles = lib.mapAttrs (
+          name: _: import (./devices + "/${name}/${name}.nix")
+        ) validDeviceDirs;
+
+        mkDeviceTargets = slug: profile:
+          let
+            isTreble = profile.treble.enabled or false;
+            daemon = if (profile.device.abi or "") == "arm64-v8a" then hwDaemonAarch64 else hwDaemonArmv7;
+            rro = mkRroOverlay profile;
+            gsiSandbox = mkGsiImage {
+              deviceProfile = profile;
+              turboDaemon = daemon;
+              rroOverlay = rro;
+              upstreamGsi = null;
+            };
+            gsiVariant = profile.classification.recommendedGsi or "none";
+            hasUpstream = builtins.hasAttr gsiVariant gsiSources;
+            gsiUpstream = mkGsiImage {
+              deviceProfile = profile;
+              turboDaemon = daemon;
+              rroOverlay = rro;
+              upstreamGsi = gsiSources.${gsiVariant};
+            };
+          in
+          {
+            packages = lib.optionalAttrs isTreble (
+              {
+                "${slug}-rro" = rro;
+                "${slug}-gsi-sandbox" = gsiSandbox;
+              }
+              // lib.optionalAttrs hasUpstream {
+                "${slug}-gsi-upstream" = gsiUpstream;
+              }
+            );
+            checks = lib.optionalAttrs isTreble {
+              "${slug}-rro-check" = rro;
+              "${slug}-gsi-sandbox-check" = gsiSandbox;
+            };
+          };
+
+        discoveredPackages = lib.concatMapAttrs (slug: prof: (mkDeviceTargets slug prof).packages) deviceProfiles;
+        discoveredChecks = lib.concatMapAttrs (slug: prof: (mkDeviceTargets slug prof).checks) deviceProfiles;
+
+        sandboxKeys = lib.filter (k: lib.hasSuffix "-gsi-sandbox" k) (builtins.attrNames discoveredPackages);
+        defaultPackage =
+          if sandboxKeys != [ ] then discoveredPackages.${builtins.head sandboxKeys} else hwProbeAarch64;
       in
       {
         packages = {
-          default = hwProbeAarch64;
+          default = defaultPackage;
           hw-probe-aarch64 = hwProbeAarch64;
           hw-probe-armv7 = hwProbeArmv7;
           hw-probe-host = hwProbeHost;
@@ -177,13 +232,75 @@
           hw-daemon-armv7 = hwDaemonArmv7;
           hw-daemon-host = hwDaemonHost;
           probe-device = probeDeviceApp;
-        };
+        } // discoveredPackages;
 
         apps.probe-device = {
           type = "app";
           program = "${probeDeviceApp}/bin/probe-device";
         };
 
+        checks = {
+          daemon-dry-run = pkgs.runCommand "check-daemon-dry-run" {
+            nativeBuildInputs = [ pkgs.jq ];
+          } ''
+            OUT="$(${hwDaemonHost}/bin/android-turbo-daemon --dry-run)"
+            echo "$OUT"
+            echo "$OUT" | jq -e '.dry_run == true and .daemon == "android-turbo-daemon"' >/dev/null
+            touch "$out"
+          '';
+
+          # Test d'integration reel en sandbox avec topologie big.LITTLE simulee (modele Core-X5)
+          daemon-topology-sim = pkgs.runCommand "check-daemon-topology-sim" {
+            nativeBuildInputs = [ pkgs.jq ];
+          } ''
+            ROOT="$PWD/fake_sys"
+            mkdir -p \
+              "$ROOT/sys/kernel/mm/lru_gen" \
+              "$ROOT/proc/sys/vm" \
+              "$ROOT/dev/cpuset/background" \
+              "$ROOT/dev/cpuset/system-background" \
+              "$ROOT/dev/cpuset/top-app"
+
+            for c in 0 1 2 3; do
+              mkdir -p "$ROOT/sys/devices/system/cpu/cpu$c/cpufreq"
+              echo 572 > "$ROOT/sys/devices/system/cpu/cpu$c/cpu_capacity"
+              echo 1804800 > "$ROOT/sys/devices/system/cpu/cpu$c/cpufreq/cpuinfo_max_freq"
+            done
+            for c in 4 5 6 7; do
+              mkdir -p "$ROOT/sys/devices/system/cpu/cpu$c/cpufreq"
+              echo 1024 > "$ROOT/sys/devices/system/cpu/cpu$c/cpu_capacity"
+              echo 2016000 > "$ROOT/sys/devices/system/cpu/cpu$c/cpufreq/cpuinfo_max_freq"
+            done
+
+            printf 'MemTotal:        3725164 kB\n' > "$ROOT/proc/meminfo"
+            echo n > "$ROOT/sys/kernel/mm/lru_gen/enabled"
+            echo 0 > "$ROOT/sys/kernel/mm/lru_gen/min_ttl_ms"
+            echo 60 > "$ROOT/proc/sys/vm/swappiness"
+            echo 3 > "$ROOT/proc/sys/vm/page-cluster"
+            echo 100 > "$ROOT/proc/sys/vm/vfs_cache_pressure"
+            echo "0-7" > "$ROOT/dev/cpuset/background/cpus"
+            echo "0-7" > "$ROOT/dev/cpuset/system-background/cpus"
+            echo "0-3" > "$ROOT/dev/cpuset/top-app/cpus"
+
+            OUT="$(${hwDaemonHost}/bin/android-turbo-daemon --once --sysfs-root "$ROOT")"
+            echo "$OUT"
+            echo "$OUT" | jq -e '
+              .topology.little == "0-3" and
+              .topology.big == "4-7" and
+              .topology.all == "0-7" and
+              .actions.mglru_enabled == "ok(y)" and
+              .actions.vm_swappiness == "ok(100)" and
+              .actions.cpuset_background == "ok(0-3)" and
+              .actions.cpuset_top_app == "ok(0-7)"
+            ' >/dev/null
+
+            # Second appel : verification d'idempotence (doit retourner unchanged)
+            OUT2="$(${hwDaemonHost}/bin/android-turbo-daemon --once --sysfs-root "$ROOT")"
+            echo "$OUT2" | jq -e '.actions.mglru_enabled == "unchanged(y)" and .actions.cpuset_background == "unchanged(0-3)"' >/dev/null
+
+            touch "$out"
+          '';
+        } // discoveredChecks;
 
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
