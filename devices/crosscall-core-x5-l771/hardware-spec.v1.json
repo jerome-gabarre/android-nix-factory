@@ -1,0 +1,109 @@
+{
+  "schema_version": "hardware-spec.v1",
+  "slug": "crosscall-core-x5-l771",
+  "classification": {
+    "class": "A_GKI2_TREBLE",
+    "recommended_gsi": "arm64_bvN",
+    "gki_branch": "android13-5.15",
+    "kmi_generation": "8",
+    "probe_uid": 2000,
+    "locked_probes": ["device-tree", "fdt.dtb", "debugfs"]
+  },
+  "identity": {
+    "manufacturer": "Crosscall",
+    "model": "Core-X5",
+    "codename": "L771",
+    "board_platform": "trinket",
+    "hardware": "qcom",
+    "soc_vendor": "QTI",
+    "soc_model": "SM6125",
+    "soc_family": "Snapdragon",
+    "soc_id": "394",
+    "soc_revision": "1.0",
+    "abi": "arm64-v8a",
+    "rust_target": "aarch64-unknown-linux-musl",
+    "android_release": "13",
+    "sdk": 33,
+    "first_api_level": 30,
+    "security_patch": "2026-05-05",
+    "build_display": "L1874T.6.05.04.FR00",
+    "build_fingerprint": "Crosscall/L771/L771:13/TKQ1.241105.001/L771.30.8.3:user/release-keys"
+  },
+  "treble_boot": {
+    "treble_enabled": true,
+    "vndk_version": 33,
+    "ab_update": true,
+    "virtual_ab": true,
+    "dynamic_partitions": true,
+    "slot_suffix": "_a",
+    "flash_locked": "1",
+    "verified_boot_state": "green",
+    "oem_unlock_allowed": true,
+    "fstab_suffix": "emmc"
+  },
+  "cpu": {
+    "count": 8,
+    "heterogeneous": true,
+    "features": "fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid",
+    "little": { "cpus": "0-3", "max_freq_khz": 1804800, "capacity": 572, "l1d": "32K", "l2": "512K" },
+    "big": { "cpus": "4-7", "max_freq_khz": 2016000, "capacity": 1024, "l1d": "64K", "l2": "1024K" }
+  },
+  "kernel_memory": {
+    "release": "5.15.170-android13-8-g9dcc0c181b48-ab143",
+    "mem_total_kb": 3725164,
+    "mem_available_kb": 1420116,
+    "swap_total_kb": 2097148,
+    "swap_free_kb": 673804,
+    "mglru_sysfs_present": false,
+    "mglru_enabled": "",
+    "kvm_exposed": false,
+    "config_gz_readable": true,
+    "fdt_readable": false
+  },
+  "storage": {
+    "block_devices": ["mmcblk0", "mmcblk0boot0", "mmcblk0boot1"],
+    "system_fs": "ext4",
+    "userdata_fs": "f2fs",
+    "by_name_count": 97,
+    "has_super": true,
+    "has_init_boot": true,
+    "has_vendor_boot": true,
+    "has_dtbo": true
+  },
+  "display": {
+    "width": 720,
+    "height": 1440,
+    "density": 320,
+    "refresh_hz": "60.00 Hz",
+    "max_brightness": 2047,
+    "gles_renderer": "Qualcomm, Adreno (TM) 610, OpenGL ES 3.2 V@0615.93 (GIT@a4f4f78fac, Ic4d50c01ff, 1732700893) (Date:11/27/24)",
+    "backlights": ["aw99703-bl", "panel0-backlight"]
+  },
+  "buses_and_drivers": {
+    "i2c_drivers": ["0-0036:aw99703-bl", "0-0058:aw87xxx_pa", "0-006b:sgm41512_chg", "1-0055:sitronix", "2-0022:fusb302", "2-0028:pn544"],
+    "soundwire_devices": ["swr1", "swr2", "wcd937x-slave.a01170223", "wcd937x-slave.a01170224"],
+    "slimbus_devices": ["217:221:1:0   "],
+    "modules_count": 286,
+    "key_modules": ["aw87xxx_dlkm", "fpc1020_platform_tee", "fusb302_whole", "icnss2", "msm_drm", "msm_kgsl", "nxp_nq330", "qcom_qpnp_qg", "qpnp_smb5_main", "radio_i2c_rtc6226_qca", "rmnet_wlan", "sgm41512_charger", "sgm_double_charger", "sitronix_touch", "sunwave_fp", "wcd937x_dlkm", "wcd937x_slave_dlkm", "wcd9xxx_dlkm", "wlan", "wlan_firmware_service"],
+    "gpio_keys": ["key_cam", "key_sos", "key_talk", "key_torch", "volume_up"],
+    "active_irqs": ["1.fpc1020", "dp_display_isr", "fsc_interrupt_int_n", "pn544", "sgm_ext_otg_irq", "sgm_mag_chg_irq", "sgm_typec_chg_irq", "st1633i", "wcd937x"]
+  },
+  "capabilities": {
+    "features_count": 108,
+    "nfc": true,
+    "fingerprint": true,
+    "telephony": true,
+    "vulkan": true
+  },
+  "oem_battery_telemetry": {
+    "present": true,
+    "rated_mah": 4820,
+    "cap_100_mah": 4978,
+    "soh_pct": 103,
+    "total_charge": 111,
+    "total_discharge": 110,
+    "plugged_in": 1016,
+    "crash_count": 0,
+    "panic_crash": 0
+  }
+}
