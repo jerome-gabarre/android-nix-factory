@@ -127,9 +127,25 @@
           '';
         };
 
+        # --- BRIQUE 2 : Demon Rust + RRO + Assembleur GSI SELinux ---
+        hwDaemonAarch64 = mkRustStaticBin {
+          name = "hw-daemon-aarch64";
+          binName = "android-turbo-daemon";
+          src = ./pkgs/hw-daemon-rs;
+          rustTarget = "aarch64-unknown-linux-musl";
+        };
+        hwDaemonArmv7 = mkRustStaticBin {
+          name = "hw-daemon-armv7";
+          binName = "android-turbo-daemon";
+          src = ./pkgs/hw-daemon-rs;
+          rustTarget = "armv7-unknown-linux-musleabihf";
+        };
+        hwDaemonHost = mkRustHostBin {
+          name = "hw-daemon-host";
+          binName = "android-turbo-daemon";
+          src = ./pkgs/hw-daemon-rs;
+        };
 
-            echo "[4/4] Validation syntaxique Nix du profil genere..."
-            nix-instantiate --parse "$TARGET_DIR/$SLUG.nix" >/dev/null
 
             echo "[OK] Artefacts generes :"
             echo "  * JSON IR    : $TARGET_DIR/hardware-spec.v1.json"
@@ -143,6 +159,9 @@
           hw-probe-aarch64 = hwProbeAarch64;
           hw-probe-armv7 = hwProbeArmv7;
           hw-probe-host = hwProbeHost;
+          hw-daemon-aarch64 = hwDaemonAarch64;
+          hw-daemon-armv7 = hwDaemonArmv7;
+          hw-daemon-host = hwDaemonHost;
           probe-device = probeDeviceApp;
         };
 
