@@ -15,8 +15,13 @@
       let
         pkgs = import nixpkgs {
           inherit system;
+          config = {
+            allowUnfree = true;
+            android_sdk.accept_license = true;
+          };
           overlays = [ rust-overlay.overlays.default ];
         };
+        inherit (pkgs) lib;
 
         rustToolchain = pkgs.rust-bin.stable.latest.minimal.override {
           targets = [
@@ -146,12 +151,21 @@
           src = ./pkgs/hw-daemon-rs;
         };
 
-
-            echo "[OK] Artefacts generes :"
-            echo "  * JSON IR    : $TARGET_DIR/hardware-spec.v1.json"
-            echo "  * Profil Nix : $TARGET_DIR/$SLUG.nix"
-          '';
+        androidComposition = pkgs.androidenv.composeAndroidPackages {
+          platformVersions = [ "33" ];
+          buildToolsVersions = [ "34.0.0" ];
+          includeCmake = false;
+          includeEmulator = false;
+          includeSystemImages = false;
+          includeNDK = false;
+          includeSources = false;
         };
+
+        mkRroOverlay = import ./overlays/rro-builder.nix {
+          inherit pkgs;
+          androidSdk = androidComposition.androidsdk;
+        };
+
       in
       {
         packages = {
@@ -170,11 +184,14 @@
           program = "${probeDeviceApp}/bin/probe-device";
         };
 
+
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             rustToolchain
             rust-analyzer
             android-tools
+            aapt
+            apksigner
             jq
             e2fsprogs
             dtc
